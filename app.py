@@ -37,10 +37,10 @@ st.subheader("📦 Samm 1: Anna meile toormaterjal")
 col_a, col_b = st.columns(2)
 
 with col_a:
-    fail_uus = st.file_uploader("📥 Uued hinnad (Scoro/Ladu)", type=["xlsx"], help="Siit tulevad need värsked ja krabisevad numbrid")
+    fail_uus = st.file_uploader("📥 Uued omahinnad (Buum/Ladu)", type=["xlsx"], help="Siit tulevad need värsked ja krabisevad numbrid")
 
 with col_b:
-    fail_vana = st.file_uploader("📝 Vana nimekiri (Buum/Süsteem)", type=["xlsx"], help="See fail, mis igatseb uusi hindu")
+    fail_vana = st.file_uploader("📝 Vana andmefail (Scoro/Süsteem)", type=["xlsx"], help="See fail, mis igatseb uusi hindu")
 
 # --- MAAGIA NUPP ---
 if fail_uus and fail_vana:
@@ -116,4 +116,5 @@ if fail_uus and fail_vana:
 
 st.divider()
 st.caption("🏰 Roseni Torn | Tehtud hoole ja armastusega (ning tilga maagiaga)")
+
 
