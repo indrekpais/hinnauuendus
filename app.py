@@ -21,7 +21,7 @@ with col2:
         st.title("🏰 Roseni Torn")
 
 st.markdown("<h1 style='text-align: center; color: #FF4B4B;'>🧙‍♂️ Hinnamaagia Labor</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align: center; font-style: italic;'>Söödan Scoro andmed Buumile sisse ja vaatan, mis saab...</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align: center; font-style: italic;'>Söödan Buumi andmed Scorole sisse ja vaatan, mis saab...</p>", unsafe_allow_html=True)
 st.divider()
 
 # --- ABIFUNKTSIOONID ---
@@ -116,3 +116,4 @@ if fail_uus and fail_vana:
 
 st.divider()
 st.caption("🏰 Roseni Torn | Tehtud hoole ja armastusega (ning tilga maagiaga)")
+
