@@ -5,7 +5,7 @@ from openpyxl.styles import PatternFill
 import io
 import time
 
-# Lehe konf - et see näeks ka mobiilis hea välja
+# Lehe konf
 st.set_page_config(
     page_title="Roseni Hinnamaagia", 
     page_icon="🧙‍♂️", 
@@ -21,32 +21,40 @@ with col2:
         st.title("🏰 Roseni Torn")
 
 st.markdown("<h1 style='text-align: center; color: #FF4B4B;'>🧙‍♂️ Hinnamaagia Labor</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align: center; font-style: italic;'>Söödan Buumi andmed Scorole sisse ja vaatan, mis saab...</p>", unsafe_allow_html=True)
 st.divider()
 
-# --- ABIFUNKTSIOONID ---
+# --- TARK SKANEERIMISE FUNKTSIOON ---
+def skaneeri_fail(file_obj, vajalikud_tulbad):
+    """Otsib failist rida, kus asuvad vajalikud pealkirjad (kontrollib esimesed 10 rida)."""
+    for i in range(10):
+        try:
+            df = pd.read_excel(file_obj, skiprows=i, dtype=str)
+            df.columns = df.columns.astype(str).str.strip()
+            # Kontrollime, kas vähemalt üks vajalik tulp on selles reas olemas
+            if any(tulp in df.columns for tulp in vajalikud_tulbad):
+                return df
+        except:
+            continue
+    # Kui midagi ei leitud, proovime tavalist laadimist
+    return pd.read_excel(file_obj, dtype=str)
+
 def puhasta(v):
     return str(v).strip().lower() if pd.notna(v) and str(v).lower() != 'nan' else ""
 
 def formaadi_hind(hind):
     if pd.isna(hind): return ""
-    # Puhastame igasugused tühikud ja valuutatähised, asendame punkti komaga
-    hind_str = str(hind).replace('.', ',').replace(' ', '').replace('€', '').strip()
-    return hind_str
+    return str(hind).replace('.', ',').replace(' ', '').replace('€', '').strip()
 
 # --- PEALEHT ---
 st.subheader("📦 Samm 1: Anna meile toormaterjal")
 col_a, col_b = st.columns(2)
 
 with col_a:
-    # Siin kastis laetakse üles fail, kust võetakse uued hinnad (Buum)
     fail_buum = st.file_uploader("📥 BUUMI fail (uued omahinnad)", type=["xlsx"])
 
 with col_b:
-    # Siin kastis laetakse üles fail, mida hakatakse täiendama (Scoro)
     fail_scoro = st.file_uploader("📝 SCORO fail (uuendatav)", type=["xlsx"])
 
-# --- MAAGIA NUPP ---
 if fail_buum and fail_scoro:
     st.info("Kõik on valmis! Kas oled vaimselt valmis hindade plahvatuseks?")
     
@@ -55,23 +63,17 @@ if fail_buum and fail_scoro:
         status_text = st.empty()
         
         for i in range(1, 101, 25):
-            time.sleep(0.2)
+            time.sleep(0.1)
             progress_bar.progress(i)
-            if i < 30: status_text.text("Segan jooki...")
-            elif i < 60: status_text.text("Võrdlen koode (Scoro vs Buum)...")
-            elif i < 90: status_text.text("Värvin lahtreid kollaseks...")
-            else: status_text.text("Maagia on kohe valmis!")
+            status_text.text("Skaneerin peidetud ridu ja loen loitsu...")
 
         try:
-            # 1. LOEME BUUMI ANDMED (Uued hinnad)
-            # Kasutame otseselt üleslaetud faili objekti, nime me ei kontrolli
-            df_uued = pd.read_excel(fail_buum, dtype=str)
-            df_uued.columns = df_uued.columns.str.strip()
+            # 1. TARK BUUMI LUGEMINE
+            # Otsime tulpi 'Kood', 'Omahind' jne esimese 10 rea hulgast
+            df_uued = skaneeri_fail(fail_buum, ['Kood', 'Ribakood', 'Omahind'])
             
-            # Kogume uued hinnad sõnastikku
             uued_hinnad = {}
             for _, row in df_uued.iterrows():
-                # Kontrollime uue faili tulpade olemasolu
                 koodid = [puhasta(row.get('Kood')), puhasta(row.get('Ribakood'))]
                 uhikud = [puhasta(row.get('Ühik')), puhasta(row.get('Ühiku kirjeldus'))]
                 omahind = formaadi_hind(row.get('Omahind'))
@@ -82,21 +84,29 @@ if fail_buum and fail_scoro:
                         for u in uhikud:
                             if u: uued_hinnad[(k, u)] = omahind
 
-            # 2. LOEME SCORO FAILI (Täiendatav fail)
+            # 2. SCORO FAILI TÖÖTLEMINE
+            # Scoro puhul kasutame openpyxl-i, et säilitada algne formaat
             wb = load_workbook(fail_scoro)
             ws = wb.active
             
-            # Leiame päise asukohad Scoro failis
-            header = {puhasta(ws.cell(row=1, column=c).value): c for c in range(1, ws.max_column + 1) if ws.cell(row=1, column=c).value}
+            # Scoro failis võib ka päis olla nihkes, leiame õige päise rea (max 10 rida)
+            header_row = 1
+            header = {}
+            for r in range(1, 11):
+                temp_header = {puhasta(ws.cell(row=r, column=c).value): c for c in range(1, ws.max_column + 1) if ws.cell(row=r, column=c).value}
+                if all(k in temp_header for k in ['product_code', 'unit', 'buying_price']):
+                    header = temp_header
+                    header_row = r
+                    break
             
-            if not all(k in header for k in ['product_code', 'unit', 'buying_price']):
-                st.error(f"Scoro failis on midagi valesti! Puudu on tulbad: {[k for k in ['product_code', 'unit', 'buying_price'] if k not in header]}")
+            if not header:
+                st.error("Scoro failist ei leitud päist 'product_code', 'unit' ja 'buying_price'.")
             else:
                 kollane = PatternFill(start_color="FFFF00", end_color="FFFF00", fill_type="solid")
                 muudetud = 0
                 
-                # Käime läbi Scoro read
-                for r in range(2, ws.max_row + 1):
+                # Uuendame andmeid alates päise-reast järgmisest
+                for r in range(header_row + 1, ws.max_row + 1):
                     k = puhasta(ws.cell(row=r, column=header['product_code']).value)
                     u = puhasta(ws.cell(row=r, column=header['unit']).value)
                     
@@ -106,24 +116,22 @@ if fail_buum and fail_scoro:
                         cell.fill = kollane
                         muudetud += 1
                 
-                # Pakime tulemuse allalaadimiseks
                 buffer = io.BytesIO()
                 wb.save(buffer)
                 buffer.seek(0)
                 
                 st.balloons()
                 st.success(f"MAAGIA ÕNNESTUS! 🎉 Uuendati {muudetud} toote hinda.")
-                
                 st.download_button(
                     label="⬇️ LAADI UUENDATUD FAIL ALLA",
                     data=buffer,
-                    file_name="scoro_uuendatud_omahindadega.xlsx",
+                    file_name="scoro_uuendatud.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True
                 )
                 st.snow()
         except Exception as e:
-            st.error(f"Loits purunes: {e}")
+            st.error(f"Viga: {e}")
 
 st.divider()
-st.caption("🏰 Roseni Torn | Hinnamaagia Labor 2.0")
+st.caption("🏰 Roseni Torn | Tark Hinnamaagia Labor 2.1")
